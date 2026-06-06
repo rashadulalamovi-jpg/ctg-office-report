@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CTG Office Daily Report</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <style>
+    :root{--bg:#f0f2f7;--surface:#fff;--border:#dde1ec;--header-bg:#0d1b40;--accent:#1d4ed8;--accent-light:#eff6ff;--accent-hover:#1e40af;--green:#15803d;--green-light:#f0fdf4;--red:#dc2626;--red-light:#fef2f2;--yellow:#d97706;--yellow-light:#fffbeb;--orange:#ea580c;--orange-light:#fff7ed;--text:#0f172a;--text-secondary:#475569;--text-muted:#94a3b8;--radius:12px;--radius-sm:8px;--shadow:0 1px 3px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.04);--shadow-md:0 4px 16px rgba(0,0,0,.10),0 1px 4px rgba(0,0,0,.06);}
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Noto Sans Bengali',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:15px;line-height:1.6;}
+    .app-header{background:var(--header-bg);color:white;padding:18px 20px 14px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:100;box-shadow:0 2px 12px rgba(0,0,0,.3);}
+    .app-header .logo{width:42px;height:42px;background:var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;flex-shrink:0;font-family:'IBM Plex Mono',monospace;letter-spacing:-1px;}
+    .app-header h1{font-size:17px;font-weight:700;line-height:1.2;}
+    .app-header p{font-size:12px;opacity:.6;margin-top:1px;}
+    .header-right{margin-left:auto;font-size:11px;opacity:.5;font-family:'IBM Plex Mono',monospace;text-align:right;}
+    .tab-nav{background:var(--header-bg);padding:0 16px;display:flex;gap:4px;border-bottom:1px solid rgba(255,255,255,.08);}
+    .tab-btn{padding:10px 16px;background:none;border:none;color:rgba(255,255,255,.5);font-family:'Noto Sans Bengali',sans-serif;font-size:13px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .2s;}
+    .tab-btn.active{color:white;border-bottom-color:#60a5fa;}
+    .tab-btn:hover:not(.active){color:rgba(255,255,255,.75);}
+    .container{max-width:680px;margin:0 auto;padding:20px 14px 40px;}
+    .tab-content{display:none;} .tab-content.active{display:block;}
+    .card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);box-shadow:var(--shadow);margin-bottom:14px;overflow:hidden;}
+    .card-header{padding:12px 16px 10px;background:#f8faff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+    .card-header .icon{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+    .card-header h2{font-size:14px;font-weight:700;color:var(--header-bg);letter-spacing:.01em;}
+    .card-body{padding:14px 16px;}
+    .field-row{margin-bottom:12px;} .field-row:last-child{margin-bottom:0;}
+    .field-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+    .field-grid-2:last-child{margin-bottom:0;}
+    .field-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px;}
+    label{display:block;font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:5px;letter-spacing:.02em;}
+    label .req{color:var(--red);margin-left:2px;}
+    input[type=text],input[type=date],input[type=number],select,textarea{width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-family:'Noto Sans Bengali',sans-serif;font-size:14px;color:var(--text);background:white;transition:border-color .15s,box-shadow .15s;outline:none;appearance:none;}
+    input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(29,78,216,.1);}
+    input[type=number]{font-family:'IBM Plex Mono',monospace;font-size:15px;}
+    select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23475569' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px;}
+    textarea{resize:vertical;min-height:72px;}
+    .calc-field{background:var(--accent-light);border-color:#bfdbfe;font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:600;color:var(--accent);pointer-events:none;}
+    .calc-field.danger{background:var(--red-light);border-color:#fecaca;color:var(--red);}
+    .calc-label{font-size:11px;color:var(--text-muted);margin-top:3px;}
+    .summary-strip{background:linear-gradient(135deg,#0d1b40 0%,#1d4ed8 100%);border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+    .summary-item{text-align:center;}
+    .summary-item .val{font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:600;color:white;}
+    .summary-item .lbl{font-size:11px;color:rgba(255,255,255,.55);margin-top:2px;}
+    .warning-box{border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:14px;font-size:13px;line-height:1.5;}
+    .warning-box.clear{background:var(--green-light);color:var(--green);border:1.5px solid #bbf7d0;}
+    .warning-box.warn{background:var(--yellow-light);color:var(--yellow);border:1.5px solid #fde68a;}
+    .warning-box.critical{background:var(--red-light);color:var(--red);border:1.5px solid #fecaca;}
+    .warning-box ul{margin-top:4px;padding-left:18px;} .warning-box li{margin-bottom:2px;}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 20px;border:none;border-radius:var(--radius-sm);font-family:'Noto Sans Bengali',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:all .15s;}
+    .btn:active{transform:scale(.98);}
+    .btn-primary{background:var(--accent);color:white;} .btn-primary:hover{background:var(--accent-hover);}
+    .btn-success{background:var(--green);color:white;} .btn-success:hover{background:#166534;}
+    .btn-secondary{background:#e2e8f0;color:var(--text);} .btn-secondary:hover{background:#cbd5e1;}
+    .btn-danger{background:var(--red);color:white;} .btn-danger:hover{background:#b91c1c;}
+    .btn-outline{background:white;color:var(--accent);border:1.5px solid var(--accent);} .btn-outline:hover{background:var(--accent-light);}
+    .btn-block{width:100%;margin-bottom:10px;} .btn-sm{padding:7px 14px;font-size:13px;} .btn-xs{padding:4px 10px;font-size:12px;}
+    .btn-row{display:flex;gap:10px;margin-top:6px;} .btn-row .btn{flex:1;}
+    .return-list{margin-bottom:10px;}
+    .return-entry{background:var(--orange-light);border:1.5px solid #fed7aa;border-radius:var(--radius-sm);padding:12px;margin-bottom:8px;}
+    .return-entry-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+    .return-entry-num{font-size:12px;font-weight:700;color:var(--orange);background:white;border:1px solid #fed7aa;border-radius:20px;padding:2px 10px;}
+    .add-return-btn{width:100%;padding:9px;background:white;border:1.5px dashed #fed7aa;border-radius:var(--radius-sm);color:var(--orange);font-family:'Noto Sans Bengali',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;margin-top:4px;}
+    .add-return-btn:hover{background:var(--orange-light);border-style:solid;}
+    .report-display{display:none;background:white;border:1.5px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow-md);margin-bottom:14px;}
+    .report-display.visible{display:block;}
+    .report-header{text-align:center;border-bottom:2px solid var(--header-bg);padding-bottom:12px;margin-bottom:16px;}
+    .report-header h2{font-size:18px;font-weight:800;color:var(--header-bg);}
+    .report-header .rdate{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--text-secondary);margin-top:3px;}
+    .report-section{margin-bottom:14px;}
+    .report-section h3{font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px;padding-bottom:4px;border-bottom:1px solid var(--border);}
+    .report-row{display:flex;justify-content:space-between;padding:5px 0;font-size:14px;border-bottom:1px solid #f8fafc;}
+    .report-row .rlabel{color:var(--text-secondary);}
+    .report-row .rval{font-family:'IBM Plex Mono',monospace;font-weight:600;}
+    .report-row.highlight .rval{color:var(--accent);font-size:15px;}
+    .report-warn{background:var(--red-light);border:1.5px solid #fecaca;border-radius:var(--radius-sm);padding:10px 14px;margin-top:10px;font-size:13px;color:var(--red);}
+    .report-ok{background:var(--green-light);border:1.5px solid #bbf7d0;border-radius:var(--radius-sm);padding:10px 14px;margin-top:10px;font-size:13px;color:var(--green);}
+    .return-block{background:var(--orange-light);border:1px solid #fed7aa;border-radius:var(--radius-sm);padding:8px 12px;margin-bottom:6px;font-size:13px;}
+    .return-block-title{font-weight:700;color:var(--orange);font-size:11px;margin-bottom:4px;}
+    .divider{height:1px;background:var(--border);margin:14px 0;}
+    .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;}
+    .badge-green{background:#dcfce7;color:var(--green);} .badge-red{background:#fee2e2;color:var(--red);}
+    .badge-yellow{background:#fef9c3;color:#854d0e;} .badge-blue{background:var(--accent-light);color:var(--accent);}
+    .load-bar{display:flex;gap:10px;margin-bottom:14px;} .load-bar input{flex:1;}
+    #copyTarget{position:absolute;left:-9999px;top:-9999px;}
+    .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:#0f172a;color:white;padding:12px 24px;border-radius:30px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:transform .3s ease;z-index:9999;white-space:nowrap;}
+    .toast.show{transform:translateX(-50%) translateY(0);} .toast.success{background:var(--green);} .toast.error{background:var(--red);}
+
+    /* ── ANALYTICS ── */
+    .period-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
+    .period-btn{padding:7px 14px;border:1.5px solid var(--border);border-radius:20px;background:white;font-family:'Noto Sans Bengali',sans-serif;font-size:13px;font-weight:600;color:var(--text-secondary);cursor:pointer;transition:all .15s;}
+    .period-btn.active{background:var(--accent);color:white;border-color:var(--accent);}
+    .kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+    .kpi-card{background:white;border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;box-shadow:var(--shadow);}
+    .kpi-card .kv{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:700;margin-bottom:2px;}
+    .kpi-card .kl{font-size:11px;color:var(--text-muted);font-weight:600;}
+    .kpi-card.green{border-color:#bbf7d0;background:#f0fdf4;} .kpi-card.green .kv{color:var(--green);}
+    .kpi-card.red{border-color:#fecaca;background:#fef2f2;} .kpi-card.red .kv{color:var(--red);}
+    .kpi-card.blue{border-color:#bfdbfe;background:#eff6ff;} .kpi-card.blue .kv{color:var(--accent);}
+    .kpi-card.yellow{border-color:#fde68a;background:#fffbeb;} .kpi-card.yellow .kv{color:var(--yellow);}
+    .day-row{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-bottom:1px solid var(--border);cursor:pointer;font-size:13px;}
+    .day-row:hover{background:#f8faff;}
+    .day-row .dr-date{font-weight:600;color:var(--text);}
+    .day-row .dr-sales{color:var(--green);font-family:'IBM Plex Mono',monospace;font-size:12px;}
+    .day-row .dr-exp{color:var(--red);font-family:'IBM Plex Mono',monospace;font-size:12px;}
+    .exp-cat-row{display:flex;justify-content:space-between;padding:5px 0;font-size:13px;border-bottom:1px solid #f8fafc;}
+    .analytics-empty{text-align:center;padding:30px;color:var(--text-muted);font-size:14px;}
+    .range-picker{display:flex;gap:8px;align-items:center;margin-bottom:12px;}
+    .range-picker input{flex:1;padding:8px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-family:'Noto Sans Bengali',sans-serif;font-size:13px;}
+    .range-picker label{font-size:12px;color:var(--text-muted);white-space:nowrap;}
+
+    @media print{body *{visibility:hidden;}.report-display,.report-display *{visibility:visible;}.report-display{position:fixed;top:0;left:0;width:100%;height:100%;box-shadow:none;border:none;padding:30px;}.no-print{display:none!important;}}
+    @media(max-width:400px){.field-grid-2{grid-template-columns:1fr;}.field-grid-3{grid-template-columns:1fr 1fr;}.summary-strip{grid-template-columns:1fr 1fr;}}
+  </style>
+</head>
+<body>
+<div class="app-header">
+  <div class="logo">CTG</div>
+  <div><h1>CTG Office Daily Report</h1><p>Chattogram Office &middot; Daily Tracking System</p></div>
+  <div class="header-right" id="headerDate"></div>
+</div>
+<div class="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('entry')">&#128203; Entry</button>
+  <button class="tab-btn" onclick="switchTab('report')">&#128196; Report</button>
+  <button class="tab-btn" onclick="switchTab('analytics')">&#128202; Analytics</button>
+  <button class="tab-btn" onclick="switchTab('history')">&#128194; History</button>
+</div>
+<div class="container">
+
+<!-- ENTRY TAB -->
+<div id="tab-entry" class="tab-content active">
+  <div class="summary-strip">
+    <div class="summary-item"><div class="val" id="s_closing_stock">0</div><div class="lbl">Closing Stock (pcs)</div></div>
+    <div class="summary-item"><div class="val" id="s_closing_cash">&#2547;0</div><div class="lbl">Closing Cash</div></div>
+    <div class="summary-item"><div class="val" id="s_total_exp">&#2547;0</div><div class="lbl">Total Expense</div></div>
+    <div class="summary-item"><div class="val" id="s_sales">&#2547;0</div><div class="lbl">Sales Amount</div></div>
+  </div>
+  <div id="warningBox" class="warning-box clear">&#9989; কোনো সমস্যা নেই।</div>
+
+  <!-- BASIC INFO -->
+  <div class="card">
+    <div class="card-header"><div class="icon" style="background:#eff6ff;">&#128197;</div><h2>Basic Info</h2></div>
+    <div class="card-body">
+      <div class="field-grid-2">
+        <div><label for="f_date">Date <span class="req">*</span></label><input type="date" id="f_date"></div>
+        <div><label for="f_by">Prepared By <span class="req">*</span></label><input type="text" id="f_by" value="Imon"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STOCK -->
+  <div class="card">
+    <div class="card-header"><div class="icon" style="background:#f0fdf4;">&#128230;</div><h2>Stock</h2></div>
+    <div class="card-body">
+      <div class="field-grid-2">
+        <div><label for="f_opening">Opening Stock <span class="req">*</span></label><input type="number" id="f_opening" placeholder="0" min="0" oninput="recalculate()" onchange="recalculate()"></div>
+        <div><label for="f_added">Stock Added</label><input type="number" id="f_added" placeholder="0" min="0" oninput="recalculate()"></div>
+        <div><label for="f_sales_qty">Sales Qty <span class="req">*</span></label><input type="number" id="f_sales_qty" placeholder="0" min="0" oninput="recalculate()" onchange="recalculate()"></div>
+        <div><label for="f_sales_amount">Sales Amount &#2547;</label><input type="number" id="f_sales_amount" placeholder="0" min="0" oninput="recalculate()"></div>
+        <div><label for="f_return_qty">Return Qty</label><input type="number" id="f_return_qty" placeholder="0" min="0" oninput="onReturnQtyChange()"></div>
+        <div><label for="f_damage_qty">Damage Qty &#128271;</label><input type="number" id="f_damage_qty" placeholder="0" min="0" oninput="recalculate()" onchange="recalculate()"></div>
+      </div>
+      <div><label>Closing Stock (Auto)</label><input type="text" id="calc_closing_stock" class="calc-field" readonly placeholder="Auto"><div class="calc-label">Opening + Added + Return &minus; Sales &minus; Damage</div></div>
+    </div>
+  </div>
+
+  <!-- CASH / FUND -->
+  <div class="card">
+    <div class="card-header"><div class="icon" style="background:#fefce8;">&#128176;</div><h2>Cash / Fund</h2></div>
+    <div class="card-body">
+      <div class="field-row">
+        <label for="f_fund_source">Fund Source</label>
+        <select id="f_fund_source"><option value="">&#8212; Select &#8212;</option><option>EBL Bank</option><option>Office Cash</option><option>Rashad Cash</option></select>
+      </div>
+      <div class="field-grid-2">
+        <div>
+          <label>Opening Cash &#128197; <span style="font-size:10px;color:var(--green);font-weight:700;">AUTO</span></label>
+          <input type="number" id="f_opening_cash" placeholder="0" min="0" oninput="recalculate()" style="background:#f0fdf4;border-color:#bbf7d0;">
+          <div class="calc-label">&#8592; গতকালের Closing Cash</div>
+        </div>
+        <div>
+          <label for="f_fund_received">Fund Received</label>
+          <input type="number" id="f_fund_received" placeholder="0" min="0" oninput="recalculate()">
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="field-grid-3">
+        <div><label>Total In</label><input type="text" id="calc_total_in" class="calc-field" readonly placeholder="Auto"><div class="calc-label">Open+Fund</div></div>
+        <div><label>Total Expense</label><input type="text" id="calc_total_out" class="calc-field" readonly placeholder="Auto"><div class="calc-label">All Expenses</div></div>
+        <div><label>Closing Cash</label><input type="text" id="calc_closing_cash" class="calc-field" readonly placeholder="Auto"><div class="calc-label">In &minus; Expense</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MULTI-EXPENSE -->
+  <div class="card">
+    <div class="card-header">
+      <div class="icon" style="background:#fef2f2;">&#129534;</div>
+      <h2>Expense</h2>
+      <span id="expCountBadge" class="badge badge-red" style="margin-left:8px;">&#2547;0</span>
+    </div>
+    <div class="card-body">
+      <div id="expenseList" class="return-list"></div>
+      <button class="add-return-btn" style="border-color:#fecaca;color:var(--red);" onclick="addExpenseEntry()">+ &#2438;&#2480;&#2503;&#2453;&#2463;&#2495; Expense &#2479;&#2507;&#2455; &#2453;&#2480;&#2497;&#2472;</button>
+    </div>
+  </div>
+
+  <!-- MULTI-RETURN (shown when Return Qty > 0) -->
+  <div class="card" id="returnCard" style="display:none;">
+    <div class="card-header">
+      <div class="icon" style="background:#fff7ed;">&#8617;&#65039;</div>
+      <h2>Return Details</h2>
+      <span id="returnCountBadge" class="badge badge-yellow" style="margin-left:auto;">0 &#2463;&#2495;</span>
+    </div>
+    <div class="card-body">
+      <div id="returnList" class="return-list"></div>
+      <button class="add-return-btn" onclick="addReturnEntry()">+ &#2438;&#2480;&#2503;&#2453;&#2463;&#2495; Return &#2479;&#2507;&#2455; &#2453;&#2480;&#2497;&#2472;</button>
+    </div>
+  </div>
+
+  <!-- NOTE -->
+  <div class="card">
+    <div class="card-header"><div class="icon" style="background:#faf5ff;">&#128221;</div><h2>Note</h2></div>
+    <div class="card-body"><textarea id="f_note" placeholder="&#2453;&#2507;&#2472;&#2507; &#2476;&#2495;&#2486;&#2503;&#2487; &#2476;&#2495;&#2ώ;&#2479;&#2492; &#2469;&#2494;&#2453;&#2482;&#2503; &#2482;&#2495;&#2454;&#2497;&#2472;..."></textarea></div>
+  </div>
+
+  <button class="btn btn-primary btn-block" onclick="saveEntry()">&#128190; Save Daily Entry</button>
+  <button class="btn btn-outline btn-block" onclick="generatePreview()">&#128065; Generate Preview Report</button>
+</div><!-- /tab-entry -->
+
+<!-- REPORT TAB -->
+<div id="tab-report" class="tab-content">
+  <div class="card">
+    <div class="card-header"><div class="icon" style="background:#eff6ff;">&#128196;</div><h2>Load Report</h2></div>
+    <div class="card-body">
+      <div class="load-bar"><input type="date" id="load_date"><button class="btn btn-primary btn-sm" onclick="loadReport()">Load</button></div>
+      <div class="btn-row no-print">
+        <button class="btn btn-success btn-sm" onclick="copyWhatsApp()">&#128203; Copy WhatsApp</button>
+        <button class="btn btn-secondary btn-sm" onclick="window.print()">&#128424; Print</button>
+      </div>
+    </div>
+  </div>
+  <div id="reportDisplay" class="report-display">
+    <div class="report-header">
+      <h2>&#128421; CTG OFFICE DAILY REPORT</h2>
+      <div class="rdate" id="r_date_header">&#8212;</div>
+      <div style="font-size:12px;color:#64748b;margin-top:2px;" id="r_preparedby_header"></div>
+    </div>
+    <div class="report-section">
+      <h3>&#128230; Stock</h3>
+      <div class="report-row"><span class="rlabel">Opening Stock</span><span class="rval" id="r_opening">&#8212;</span></div>
+      <div class="report-row"><span class="rlabel">Stock Added</span><span class="rval" id="r_added">&#8212;</span></div>
+      <div class="report-row highlight"><span class="rlabel">&#128200; Sales</span><span class="rval" id="r_sales_summary">&#8212;</span></div>
+      <div class="report-row"><span class="rlabel">Return Qty</span><span class="rval" id="r_return_qty">&#8212;</span></div>
+      <div class="report-row danger-row"><span class="rlabel">Damage Qty &#128271;</span><span class="rval" id="r_damage_qty">&#8212;</span></div>
+      <div class="report-row highlight"><span class="rlabel">Closing Stock</span><span class="rval" id="r_closing_stock">&#8212;</span></div>
+      <span style="display:none" id="r_sales_qty"></span>
+      <span style="display:none" id="r_sales_amount"></span>
+    </div>
+    <div class="report-section">
+      <h3>&#128176; Cash</h3>
+      <div class="report-row"><span class="rlabel">Fund Source</span><span class="rval" id="r_fund_source">&#8212;</span></div>
+      <div class="report-row success-row"><span class="rlabel">Opening Cash &#128197;</span><span class="rval" id="r_opening_cash">&#8212;</span></div>
+      <div class="report-row"><span class="rlabel">Fund Received</span><span class="rval" id="r_fund_received">&#8212;</span></div>
+      <div class="report-row"><span class="rlabel">Total Expense</span><span class="rval" id="r_expense">&#8212;</span></div>
+      <div class="report-row highlight"><span class="rlabel">Closing Cash</span><span class="rval" id="r_closing_cash">&#8212;</span></div>
+    </div>
+    <div class="report-section"><h3>&#129534; Expense</h3><div id="r_expenses_container">&#8212;</div></div>
+    <div class="report-section"><h3>&#8617;&#65039; Return</h3><div id="r_returns_container">&#8212;</div></div>
+    <div class="report-section"><h3>&#128221; Note</h3><div style="font-size:14px;padding:6px 0;" id="r_note">&#8212;</div></div>
+    <div id="r_warning_box"></div>
+    <div style="text-align:center;margin-top:16px;font-size:12px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:10px;">Prepared by CTG Office &middot; <span id="r_prepared_by_footer">Imon</span></div>
+  </div>
+</div><!-- /tab-report -->
+
+<!-- HISTORY TAB -->
+<div id="tab-history" class="tab-content">
+  <div class="card">
+    <div class="card-header"><div class="icon" style="background:#f0fdf4;">&#128194;</div><h2>Recent Entries</h2></div>
+    <div class="card-body">
+      <button class="btn btn-outline btn-sm" onclick="loadHistory()" style="margin-bottom:12px;">&#128260; Refresh History</button>
+      <div id="historyList"><p style="color:var(--text-muted);font-size:13px;">Refresh &#2476;&#2494;&#2463;&#2472; &#2458;&#2494;&#2474;&#2497;&#2472;&#2404;</p></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ANALYTICS TAB -->
+<div id="tab-analytics" class="tab-content">
+  <div class="card">
+    <div class="card-header"><div class="icon" style="background:#eff6ff;">&#128202;</div><h2>Period Report</h2></div>
+    <div class="card-body">
+      <div class="period-bar">
+        <button class="period-btn active" onclick="setPeriod('today')">&#128197; আজকে</button>
+        <button class="period-btn" onclick="setPeriod('week')">&#128197; এই সপ্তাহ</button>
+        <button class="period-btn" onclick="setPeriod('month')">&#128197; এই মাস</button>
+        <button class="period-btn" onclick="setPeriod('year')">&#128197; এই বছর</button>
+        <button class="period-btn" onclick="setPeriod('custom')">&#128340; Custom</button>
+      </div>
+      <div id="customRangePicker" style="display:none;">
+        <div class="range-picker">
+          <label>From</label><input type="date" id="a_from">
+          <label>To</label><input type="date" id="a_to">
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-primary btn-sm" onclick="loadAnalytics()" style="flex:1;">&#128269; Load Report</button>
+        <button class="btn btn-success btn-sm" onclick="copyAnalyticsWhatsApp()">&#128203; Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="analyticsResult" style="display:none;">
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card blue"><div class="kv" id="a_sales_qty">0 pcs</div><div class="kl">&#128200; Total Sales Qty</div></div>
+      <div class="kpi-card green"><div class="kv" id="a_sales_amt">&#2547;0</div><div class="kl">&#128176; Total Sales Amount</div></div>
+      <div class="kpi-card red"><div class="kv" id="a_expense">&#2547;0</div><div class="kl">&#129534; Total Expense</div></div>
+      <div class="kpi-card yellow"><div class="kv" id="a_cash">&#2547;0</div><div class="kl">&#128179; Net Cash (Fund&#8722;Exp)</div></div>
+      <div class="kpi-card" style="grid-column:1/-1;border-color:#fed7aa;background:#fff7ed;"><div style="display:flex;justify-content:space-between;"><div><div class="kv" style="color:var(--orange);" id="a_returns">0 pcs</div><div class="kl">&#8617; Total Returns</div></div><div><div class="kv" style="color:var(--orange);" id="a_days">0</div><div class="kl">&#128197; Days with Data</div></div></div></div>
+    </div>
+
+    <!-- Expense Breakdown -->
+    <div class="card">
+      <div class="card-header"><div class="icon" style="background:#fef2f2;">&#129534;</div><h2>Expense Breakdown</h2></div>
+      <div class="card-body" id="a_exp_breakdown" style="padding:0 16px;"></div>
+    </div>
+
+    <!-- Day-by-Day List -->
+    <div class="card">
+      <div class="card-header"><div class="icon" style="background:#f0fdf4;">&#128197;</div><h2>Day-by-Day</h2><span id="a_period_label" class="badge badge-blue" style="margin-left:auto;"></span></div>
+      <div id="a_daylist" style="max-height:400px;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <div id="analyticsEmpty" class="analytics-empty" style="display:none;">
+    &#128274; এই সময়ের কোনো ডেটা নেই।
+  </div>
+</div><!-- /tab-analytics -->
+
+</div><!-- /container -->
+<textarea id="copyTarget"></textarea>
+<div id="toast" class="toast"></div>
+<script>
+  // ── FIREBASE CONFIG ── paste yours here
+  const firebaseConfig = {
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "YOUR_PROJECT_ID.appspot.com",
+    messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+    appId: "YOUR_APP_ID"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+
+  window.onload = function(){
+    const today = new Date().toISOString().split('T')[0];
+    try{document.getElementById('f_date').value = today;}catch(e){}
+    try{document.getElementById('load_date').value = today;}catch(e){}
+    try{document.getElementById('headerDate').textContent = formatDateBD(today);}catch(e){}
+    try{const af=document.getElementById('a_from');if(af)af.value=today;}catch(e){}
+    try{const at=document.getElementById('a_to');if(at)at.value=today;}catch(e){}
+    setTimeout(function(){recalculate();},0);
+    autoFillFromYesterday();
+  };
+
+  // ── AUTO CARRY-FORWARD ──
+  async function autoFillFromYesterday(){
+    try{
+      const today=new Date().toISOString().split('T')[0];
+      // If today already has an entry, don't overwrite
+      const todayQ=await db.collection('dailyReports').where('date','==',today).limit(1).get();
+      if(!todayQ.empty){
+        showToast('\u2705 \u0986\u099C\u09C7\u09B0 \u09A1\u09C7\u099F\u09BE \u09B2\u09CB\u09A1 \u09B9\u09AF\u09BC\u09C7\u099B\u09C7','success');
+        return;
+      }
+      // Get yesterday
+      const yd=new Date(); yd.setDate(yd.getDate()-1);
+      const yesterday=yd.toISOString().split('T')[0];
+      const q=await db.collection('dailyReports')
+        .where('date','==',yesterday)
+        .orderBy('createdAt','desc').limit(1).get();
+      if(q.empty){
+        showToast('\u26A0\uFE0F \u0997\u09A4\u0995\u09BE\u09B2\u09C7\u09B0 \u0995\u09CB\u09A8\u09CB \u09A1\u09C7\u099F\u09BE \u09A8\u09C7\u0987 \u2014 Opening manually \u09A6\u09BF\u09A8\u0964','');
+        return;
+      }
+      const d=q.docs[0].data();
+      // Auto-fill Opening Stock
+      const osEl=document.getElementById('f_opening');
+      if(osEl&&osEl.value==='') osEl.value=d.closingStock||0;
+      // Auto-fill Opening Cash
+      const ocEl=document.getElementById('f_opening_cash');
+      if(ocEl&&ocEl.value==='') ocEl.value=d.closingCash||0;
+      recalculate();
+      showToast('\u2705 \u0997\u09A4\u0995\u09BE\u09B2\u09C7\u09B0 Closing \u2192 \u0986\u099C\u09C7\u09B0 Opening auto-fill \u09B9\u09AF\u09BC\u09C7\u099B\u09C7!','success');
+    }catch(err){console.error('autoFill error:',err);}
+  }
+
+    function formatDateBD(s){if(!s)return'--';const d=new Date(s+'T00:00:00');return d.toLocaleDateString('en-BD',{weekday:'short',year:'numeric',month:'short',day:'numeric'});}
+  function taka(n){return '\u09F3'+(parseFloat(n)||0).toLocaleString('en-BD');}
+  function num(id){const el=document.getElementById(id);return el?parseFloat(el.value)||0:0;}
+
+  function switchTab(tab){
+    document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',['entry','report','analytics','history'][i]===tab));
+    document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+    document.getElementById('tab-'+tab).classList.add('active');
+  }
+
+  // ── MULTI-RETURN ──
+  let returnEntries=[], returnIdCounter=0;
+
+  function onReturnQtyChange(){
+    recalculate();
+    const qty=num('f_return_qty');
+    const card=document.getElementById('returnCard');
+    if(qty>0){card.style.display='block';if(returnEntries.length===0)addReturnEntry();updateReturnCount();}
+    else{card.style.display='none';}
+  }
+  function addReturnEntry(){
+    const id=++returnIdCounter; returnEntries.push(id);
+    const list=document.getElementById('returnList');
+    const div=document.createElement('div'); div.className='return-entry'; div.id='ret_'+id;
+    div.innerHTML='<div class="return-entry-header"><span class="return-entry-num">Return #'+returnEntries.length+'</span><button class="btn btn-xs btn-danger" onclick="removeReturnEntry('+id+')">&#215; Remove</button></div>'
+      +'<div class="field-grid-2"><div><label>Customer Name</label><input type="text" id="ret_customer_'+id+'" placeholder="Customer name"></div>'
+      +'<div><label>Action</label><select id="ret_action_'+id+'"><option>No Return</option><option>Added to Stock</option><option>Sent to Servicing</option><option>Pending</option></select></div></div>'
+      +'<div><label>Problem <span class="req">*</span></label><input type="text" id="ret_problem_'+id+'" placeholder="&#2488;&#2478;&#2488;&#2509;&#2479;&#2494; &#2476;&#2480;&#2509;&#2467;&#2472;&#2494;..." oninput="recalculate()"></div>';
+    list.appendChild(div); updateReturnCount(); recalculate();
+  }
+  function removeReturnEntry(id){
+    returnEntries=returnEntries.filter(x=>x!==id);
+    const el=document.getElementById('ret_'+id); if(el)el.remove();
+    document.querySelectorAll('.return-entry-num').forEach((el,i)=>el.textContent='Return #'+(i+1));
+    updateReturnCount(); recalculate();
+  }
+  function updateReturnCount(){const b=document.getElementById('returnCountBadge');if(b)b.textContent=returnEntries.length+' &#2463;&#2495;';}
+  function getReturnData(){
+    return returnEntries.map(id=>({
+      customer:(document.getElementById('ret_customer_'+id)||{}).value||'',
+      problem:(document.getElementById('ret_problem_'+id)||{}).value||'',
+      action:(document.getElementById('ret_action_'+id)||{}).value||'No Return'
+    }));
+  }
+
+  // ── MULTI-EXPENSE ──
+  let expenseEntries=[], expIdCounter=0;
+
+  function addExpenseEntry(){
+    const id=++expIdCounter; expenseEntries.push(id);
+    const list=document.getElementById('expenseList');
+    const div=document.createElement('div'); div.className='return-entry';
+    div.style.cssText='background:#fef2f2;border-color:#fecaca;'; div.id='exp_'+id;
+    div.innerHTML='<div class="return-entry-header"><span class="return-entry-num" style="color:var(--red);border-color:#fecaca;">Expense #'+expenseEntries.length+'</span>'
+      +'<button class="btn btn-xs btn-danger" onclick="removeExpenseEntry('+id+')">&#215; Remove</button></div>'
+      +'<div class="field-grid-2" style="margin-bottom:8px;">'
+      +'<div><label>Category <span class="req">*</span></label><select id="exp_cat_'+id+'" onchange="recalculate()">'
+      +'<option value="">-- Select --</option><option>Salary</option><option>Courier</option><option>Servicing</option>'
+      +'<option>Food</option><option>&#2472;&#2494;&#2488;&#2509;&#2468;&#2494;</option><option>Guest</option><option>Parts</option><option>Rent</option><option>Others</option>'
+      +'</select></div>'
+      +'<div><label>Amount &#2547; <span class="req">*</span></label>'
+      +'<input type="number" id="exp_amt_'+id+'" placeholder="0" min="0" oninput="recalculate()"></div></div>'
+      +'<div><label>Details</label><input type="text" id="exp_det_'+id+'" placeholder="&#2476;&#2495;&#2488;&#2509;&#2468;&#2494;&#2480;&#2495;&#2468;..."></div>';
+    list.appendChild(div); updateExpenseBadge(); recalculate();
+  }
+  function removeExpenseEntry(id){
+    expenseEntries=expenseEntries.filter(x=>x!==id);
+    const el=document.getElementById('exp_'+id); if(el)el.remove();
+    document.querySelectorAll('#expenseList .return-entry-num').forEach((el,i)=>el.textContent='Expense #'+(i+1));
+    updateExpenseBadge(); recalculate();
+  }
+  function getTotalExpense(){return expenseEntries.reduce((s,id)=>s+(parseFloat((document.getElementById('exp_amt_'+id)||{}).value)||0),0);}
+  function getExpenseData(){return expenseEntries.map(id=>({category:(document.getElementById('exp_cat_'+id)||{}).value||'',amount:parseFloat((document.getElementById('exp_amt_'+id)||{}).value)||0,details:(document.getElementById('exp_det_'+id)||{}).value||''}));}
+  function updateExpenseBadge(){const b=document.getElementById('expCountBadge');if(b)b.textContent=taka(getTotalExpense());}
+
+  // ── RECALCULATE ──
+  function recalculate(){
+    const opening=num('f_opening'),added=num('f_added'),salesQty=num('f_sales_qty'),returnQty=num('f_return_qty');
+    const openingCash=num('f_opening_cash'),fundRcv=num('f_fund_received'),salesAmt=num('f_sales_amount');
+    const totalExpense=getTotalExpense();
+    const damageQty=num('f_damage_qty');
+    const closingStock=opening+added+returnQty-salesQty-damageQty;
+    const totalIn=openingCash+fundRcv;
+    const closingCash=totalIn-totalExpense;
+
+    const csEl=document.getElementById('calc_closing_stock');
+    csEl.value=closingStock+' pcs'; csEl.className='calc-field'+(closingStock<0?' danger':'');
+    const ccEl=document.getElementById('calc_closing_cash');
+    ccEl.value=taka(closingCash); ccEl.className='calc-field'+(closingCash<0?' danger':'');
+
+    document.getElementById('calc_total_in').value=taka(totalIn);
+    document.getElementById('calc_total_out').value=taka(totalExpense);
+    document.getElementById('s_closing_stock').textContent=closingStock;
+    document.getElementById('s_closing_cash').textContent=taka(closingCash);
+    document.getElementById('s_total_exp').textContent=taka(totalExpense);
+    document.getElementById('s_sales').textContent=taka(salesAmt);
+    updateExpenseBadge();
+    buildWarnings(closingStock,closingCash);
+  }
+
+  function buildWarnings(closingStock,closingCash){
+    const warnings=[]; let isCritical=false;
+    if(closingStock<0){warnings.push('Stock error \u2014 Closing stock negative!');isCritical=true;}
+    if(closingCash<0){warnings.push('Cash shortage \u2014 Closing cash negative!');isCritical=true;}
+    if(num('f_return_qty')>0){getReturnData().forEach((r,i)=>{if(!r.problem.trim())warnings.push('Return #'+(i+1)+': Problem \u09B2\u09C7\u0996\u09BE \u09A8\u09C7\u0987\u0964');});}
+    getExpenseData().forEach((e,i)=>{
+      if(!e.category)warnings.push('Expense #'+(i+1)+': Category \u09A6\u09BF\u09A4\u09C7 \u09B9\u09BE\u09AC\u09C7\u0964');
+      if(e.category==='Others'&&!e.details.trim())warnings.push('Expense #'+(i+1)+': "Others"-\u098F Details \u09A6\u09BF\u09A4\u09C7 \u09B9\u09BE\u09AC\u09C7\u0964');
+    });
+    const box=document.getElementById('warningBox');
+    if(warnings.length===0){box.className='warning-box clear';box.innerHTML='\u2705 \u0995\u09CB\u09A8\u09CB \u09B8\u09AE\u09B8\u09CD\u09AF\u09BE \u09A8\u09C7\u0987\u0964';}
+    else{box.className='warning-box '+(isCritical?'critical':'warn');box.innerHTML=(isCritical?'\uD83D\uDD34 Critical:':'\u26A0\uFE0F Warning:')+'<ul>'+warnings.map(w=>'<li>'+w+'</li>').join('')+'</ul>';}
+    return warnings;
+  }
+
+  function validate(){
+    const errors=[];
+    if(!document.getElementById('f_date').value)errors.push('Date \u09A6\u09BF\u09A4\u09C7 \u09B9\u09BE\u09AC\u09C7\u0964');
+    if(!document.getElementById('f_by').value.trim())errors.push('Prepared By \u09A6\u09BF\u09A4\u09C7 \u09B9\u09BE\u09AC\u09C7\u0964');
+    if(document.getElementById('f_opening').value==='')errors.push('Opening Stock \u09A6\u09BF\u09A4\u09C7 \u09B9\u09BE\u09AC\u09C7\u0964');
+    if(document.getElementById('f_sales_qty').value==='')errors.push('Sales Qty \u09A6\u09BF\u09A4\u09C7 \u09B9\u09BE\u09AC\u09C7\u0964');
+    if(document.getElementById('f_fund_received').value==='')errors.push('Fund Received \u09A6\u09BF\u09A4\u09C7 \u09B9\u09BE\u09AC\u09C7\u0964');
+    const opening=num('f_opening'),added=num('f_added'),salesQty=num('f_sales_qty'),returnQty=num('f_return_qty');
+    if(opening+added+returnQty-salesQty<0)errors.push('Closing Stock negative \u2212 save \u0995\u09B0\u09BE \u09AF\u09BE\u09AC\u09C7 \u09A8\u09BE\u0964');
+    getExpenseData().forEach((e,i)=>{
+      if(!e.category)errors.push('Expense #'+(i+1)+': Category \u09A6\u09BF\u09A4\u09C7 \u09B9\u09BE\u09AC\u09C7\u0964');
+      if(e.category==='Others'&&!e.details.trim())errors.push('Expense #'+(i+1)+': "Others"-\u098F Details \u09A6\u09BF\u09A4\u09C7 \u09B9\u09BE\u09AC\u09C7\u0964');
+    });
+    if(returnQty>0){getReturnData().forEach((r,i)=>{if(!r.problem.trim())errors.push('Return #'+(i+1)+': Problem \u09B2\u09BF\u0996\u09A4\u09C7 \u09B9\u09BE\u09AC\u09C7\u0964');});}
+    return errors;
+  }
+
+  function collectData(){
+    const opening=num('f_opening'),added=num('f_added'),salesQty=num('f_sales_qty'),returnQty=num('f_return_qty');
+    const openingCash=num('f_opening_cash'),fundRcv=num('f_fund_received'),salesAmt=num('f_sales_amount');
+    const expenses=getExpenseData();
+    const totalExpense=expenses.reduce((s,e)=>s+e.amount,0);
+    const damageQty=num('f_damage_qty');
+    const closingStock=opening+added+returnQty-salesQty-damageQty;
+    const totalIn=openingCash+fundRcv;
+    const closingCash=totalIn-totalExpense;
+    const warns=buildWarnings(closingStock,closingCash);
+    return{
+      date:document.getElementById('f_date').value,
+      preparedBy:document.getElementById('f_by').value.trim(),
+      openingStock:opening,stockAdded:added,salesQty,returnQty,damageQty:num('f_damage_qty'),
+      fundSource:document.getElementById('f_fund_source').value,
+      openingCash:num('f_opening_cash'),fundReceived:fundRcv,salesAmount:salesAmt,
+      expenses,totalExpense,returns:getReturnData(),
+      closingStock,closingCash,
+      note:document.getElementById('f_note').value.trim(),
+      warningText:warns.length?warns.join(' | '):'No major red flag.',
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    };
+  }
+
+  async function saveEntry(){
+    const errors=validate(); if(errors.length>0){showToast('\u274C '+errors[0],'error');return;}
+    const data=collectData();
+    try{
+      showToast('\u23F3 \u09B8\u0982\u09B0\u0995\u09CD\u09B7\u09A3 \u09B9\u099A\u09CD\u099B\u09C7...','');
+      await db.collection('dailyReports').add(data);
+      showToast('\u2705 Report \u09B8\u0982\u09B0\u0995\u09CD\u09B7\u09A3 \u09B9\u09AF\u09BC\u09C7\u099B\u09C7!','success');
+      generatePreview(data); switchTab('report');
+    }catch(err){showToast('\u274C Firebase error: '+err.message,'error');}
+  }
+
+  function generatePreview(data){
+    if(!data){const e=validate();if(e.length>0){showToast('\u274C '+e[0],'error');return;}data=collectData();}
+    renderReport(data); switchTab('report');
+  }
+
+  async function loadReport(){
+    const dateVal=document.getElementById('load_date').value;
+    if(!dateVal){showToast('\u274C \u09A4\u09BE\u09B0\u09BF\u0996 \u09B8\u09BF\u09B2\u09C7\u0995\u09CD\u099F \u0995\u09B0\u09C1\u09A8\u0964','error');return;}
+    showToast('\u23F3 \u09B2\u09CB\u09A1 \u09B9\u099A\u09CD\u099B\u09C7...','');
+    try{
+      const q=await db.collection('dailyReports').where('date','==',dateVal).orderBy('createdAt','desc').limit(1).get();
+      if(q.empty){showToast('\u26A0\uFE0F \u098F\u0987 \u09A4\u09BE\u09B0\u09BF\u0996\u09C7\u09B0 \u0995\u09CB\u09A8\u09CB report \u09A8\u09C7\u0987\u0964','error');document.getElementById('reportDisplay').classList.remove('visible');return;}
+      renderReport(q.docs[0].data()); showToast('\u2705 Report \u09B2\u09CB\u09A1 \u09B9\u09AF\u09BC\u09C7\u099B\u09C7\u0964','success');
+    }catch(err){showToast('\u274C Load error: '+err.message,'error');}
+  }
+
+  function renderReport(d){
+    document.getElementById('r_date_header').textContent=formatDateBD(d.date);
+    document.getElementById('r_preparedby_header').textContent='Prepared By: '+d.preparedBy;
+    document.getElementById('r_prepared_by_footer').textContent=d.preparedBy;
+    document.getElementById('r_opening').textContent=d.openingStock+' pcs';
+    document.getElementById('r_added').textContent=d.stockAdded+' pcs';
+    document.getElementById('r_sales_summary').textContent=d.salesQty+' pcs \u00B7 '+taka(d.salesAmount);
+    document.getElementById('r_sales_qty').textContent=d.salesQty+' pcs';
+    document.getElementById('r_sales_amount').textContent=taka(d.salesAmount);
+    document.getElementById('r_return_qty').textContent=d.returnQty+' pcs';
+    document.getElementById('r_damage_qty').textContent=(d.damageQty||0)+' pcs';
+    document.getElementById('r_closing_stock').textContent=d.closingStock+' pcs';
+    document.getElementById('r_fund_source').textContent=d.fundSource||'--';
+    document.getElementById('r_opening_cash').textContent=taka(d.openingCash||0);
+    document.getElementById('r_fund_received').textContent=taka(d.fundReceived);
+    document.getElementById('r_expense').textContent=taka(d.totalExpense||0);
+    document.getElementById('r_closing_cash').textContent=taka(d.closingCash);
+    // Multi-expense
+    const ec=document.getElementById('r_expenses_container');
+    const exps=d.expenses||[];
+    if(exps.length===0){ec.innerHTML='<span style="color:var(--text-muted);font-size:13px;">No expense.</span>';}
+    else{ec.innerHTML=exps.map((e,i)=>'<div class="return-block" style="background:#fef2f2;border-color:#fecaca;"><div class="return-block-title" style="color:var(--red);">Expense #'+(i+1)+'</div><div style="font-size:13px;"><b>Category:</b> '+(e.category||'--')+'</div><div style="font-size:13px;"><b>Amount:</b> '+taka(e.amount||0)+'</div>'+(e.details?'<div style="font-size:13px;"><b>Details:</b> '+e.details+'</div>':'')+'</div>').join('');}
+    // Returns
+    const rc=document.getElementById('r_returns_container');
+    const returns=d.returns||[];
+    if(returns.length===0){rc.innerHTML='<span style="color:var(--text-muted);font-size:13px;">No return.</span>';}
+    else{rc.innerHTML=returns.map((r,i)=>'<div class="return-block"><div class="return-block-title">Return #'+(i+1)+'</div><div style="font-size:13px;"><b>Customer:</b> '+(r.customer||'--')+'</div><div style="font-size:13px;"><b>Problem:</b> '+(r.problem||'--')+'</div><div style="font-size:13px;"><b>Action:</b> '+(r.action||'--')+'</div></div>').join('');}
+    document.getElementById('r_note').textContent=d.note||'--';
+    const wb=document.getElementById('r_warning_box');
+    const isOk=!d.warningText||d.warningText==='No major red flag.';
+    wb.className=isOk?'report-ok':'report-warn';
+    wb.innerHTML='<strong>Red Flag:</strong> '+(d.warningText||'No major red flag.');
+    document.getElementById('reportDisplay').classList.add('visible');
+    window._lastReportData=d;
+  }
+
+  function buildWhatsAppText(d){
+    const exps=d.expenses||[], returns=d.returns||[];
+    const L = '\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501'; // ━━━━━━━━━━━━━━━━━━━━
+    const nums = ['\u0031\uFE0F\u20E3','\u0032\uFE0F\u20E3','\u0033\uFE0F\u20E3','\u0034\uFE0F\u20E3','\u0035\uFE0F\u20E3','\u0036\uFE0F\u20E3','\u0037\uFE0F\u20E3','\u0038\uFE0F\u20E3','\u0039\uFE0F\u20E3'];
+
+    // EXPENSE lines
+    const expLines = exps.length===0 ? '   _\u0995\u09CB\u09A8\u09CB expense \u09A8\u09C7\u0987_'
+      : exps.map((e,i)=>{
+          const icon = nums[i]||('\u25AA\uFE0F');
+          const amt = taka(e.amount||0);
+          const det = e.details ? '\n   \u{1F4AC} _'+e.details+'_' : '';
+          return '   '+icon+' *'+( e.category||'--' )+'* \u00B7 *'+amt+'*'+det;
+        }).join('\n');
+
+    // RETURN lines
+    const retLines = returns.length===0 ? '   _\u0995\u09CB\u09A8\u09CB return \u09A8\u09C7\u0987_'
+      : returns.map((r,i)=>{
+          return '   \u21A9\uFE0F *Return #'+(i+1)+'*\n'
+            +'   \u{1F464} Customer: '+(r.customer||'--')+'\n'
+            +'   \u26A0\uFE0F Problem: *'+(r.problem||'--')+'*\n'
+            +'   \u2705 Action: '+(r.action||'--');
+        }).join('\n\n');
+
+    // RED FLAG
+    const isOk = !d.warningText||d.warningText==='No major red flag.';
+    const flagLine = isOk ? '\u2705 *No major red flag.*' : '\uD83D\uDD34 *'+d.warningText+'*';
+
+    return (
+      L+'\n'
+      +'\uD83D\uDDA5\uFE0F *CTG OFFICE DAILY REPORT*\n'
+      +L+'\n'
+      +'\uD83D\uDCC5 *Date:* '+formatDateBD(d.date)+'\n'
+      +'\uD83D\uDC64 *Prepared By:* '+d.preparedBy+'\n'
+      +'\n'+L+'\n'
+      +'\uD83D\uDCE6 *STOCK*\n'
+      +L+'\n'
+      +'\u25AB\uFE0F Opening: *'+d.openingStock+' pcs*  |  Added: *'+d.stockAdded+' pcs*\n'
+      +'\uD83D\uDCCA Sales: *'+d.salesQty+' pcs \u00B7 '+taka(d.salesAmount)+'*\n'
+      +'\u21A9\uFE0F Return: *'+d.returnQty+' pcs*\n'
+      +'\u2705 *Closing Stock: '+d.closingStock+' pcs*\n'
+      +'\n'+L+'\n'
+      +'\uD83D\uDCB0 *CASH*\n'
+      +L+'\n'
+      +'\uD83C\uDFE6 Fund Source: '+(d.fundSource||'--')+'\n'
+      +'\uD83D\uDFE2 Fund Received: *'+taka(d.fundReceived)+'*\n'
+      +'\uD83D\uDD34 Total Expense: *'+taka(d.totalExpense||0)+'*\n'
+      +'\u2B50 *Closing Cash: '+taka(d.closingCash)+'*\n'
+      +'\n'+L+'\n'
+      +'\uD83E\uDDFE *EXPENSE*\n'
+      +L+'\n'
+      +expLines+'\n'
+      +'\n'+L+'\n'
+      +'\u21A9\uFE0F *RETURN*\n'
+      +L+'\n'
+      +retLines+'\n'
+      +'\n'+L+'\n'
+      +'\uD83D\uDEA8 *RED FLAG*\n'
+      +L+'\n'
+      +flagLine+'\n'
+      +(d.note&&d.note!=='--' ? '\n'+L+'\n\uD83D\uDCDD *NOTE*\n'+L+'\n'+d.note+'\n' : '')
+      +'\n'+L+'\n'
+      +'_Prepared by CTG Office_\n'
+      +L
+    );
+  }
+
+  function copyWhatsApp(){
+    if(!window._lastReportData){showToast('\u274C Report Load \u0995\u09B0\u09C1\u09A8\u0964','error');return;}
+    const text=buildWhatsAppText(window._lastReportData);
+    const ta=document.getElementById('copyTarget'); ta.value=text; ta.select(); document.execCommand('copy');
+    if(navigator.clipboard) navigator.clipboard.writeText(text).catch(()=>{});
+    showToast('\u2705 WhatsApp Report Copied!','success');
+  }
+
+  async function loadHistory(){
+    const list=document.getElementById('historyList');
+    list.innerHTML='<p style="color:var(--text-muted);font-size:13px;">\u09B2\u09CB\u09A1 \u09B9\u099A\u09CD\u099B\u09C7...</p>';
+    try{
+      const q=await db.collection('dailyReports').orderBy('createdAt','desc').limit(20).get();
+      if(q.empty){list.innerHTML='<p style="color:var(--text-muted);font-size:13px;">\u0995\u09CB\u09A8\u09CB entry \u09A8\u09C7\u0987\u0964</p>';return;}
+      list.innerHTML='';
+      q.docs.forEach(doc=>{
+        const d=doc.data();
+        const card=document.createElement('div');
+        card.style.cssText='background:#f8faff;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:pointer;';
+        card.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:14px;">'+formatDateBD(d.date)+'</strong>'
+          +'<span class="badge badge-blue">Cash: '+taka(d.closingCash||0)+'</span></div>'
+          +'<div style="margin-top:4px;font-size:12px;color:var(--text-secondary);">Sales: '+d.salesQty+' pcs &middot; '+taka(d.salesAmount||0)+' &middot; Exp: '+taka(d.totalExpense||0)+' &middot; By: '+d.preparedBy+'</div>';
+        card.onclick=()=>{document.getElementById('load_date').value=d.date;switchTab('report');renderReport(d);};
+        list.appendChild(card);
+      });
+    }catch(err){list.innerHTML='<p style="color:var(--red);font-size:13px;">Error: '+err.message+'</p>';}
+  }
+
+  // ── ANALYTICS ──
+  let currentPeriod = 'today';
+  let analyticsData = [];
+
+  function setPeriod(p){
+    currentPeriod = p;
+    document.querySelectorAll('.period-btn').forEach((b,i)=>{
+      b.classList.toggle('active',['today','week','month','year','custom'][i]===p);
+    });
+    document.getElementById('customRangePicker').style.display = p==='custom'?'block':'none';
+  }
+
+  function getDateRange(){
+    const now = new Date();
+    const pad = n => String(n).padStart(2,'0');
+    const fmt = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+    let from, to;
+    if(currentPeriod==='today'){
+      from = to = fmt(now);
+    } else if(currentPeriod==='week'){
+      const day = now.getDay(); // 0=Sun
+      const mon = new Date(now); mon.setDate(now.getDate()-(day===0?6:day-1));
+      const sun = new Date(mon); sun.setDate(mon.getDate()+6);
+      from = fmt(mon); to = fmt(sun);
+    } else if(currentPeriod==='month'){
+      from = now.getFullYear()+'-'+pad(now.getMonth()+1)+'-01';
+      const last = new Date(now.getFullYear(), now.getMonth()+1, 0);
+      to = fmt(last);
+    } else if(currentPeriod==='year'){
+      from = now.getFullYear()+'-01-01';
+      to = now.getFullYear()+'-12-31';
+    } else {
+      from = document.getElementById('a_from').value;
+      to = document.getElementById('a_to').value;
+      if(!from||!to){showToast('\u274C Date range \u09A6\u09BFতে \u09B9\u09BEবে।','error');return null;}
+    }
+    return {from, to};
+  }
+
+  async function loadAnalytics(){
+    const range = getDateRange();
+    if(!range) return;
+    showToast('\u23F3 \u09B2\u09CB\u09A1 \u09B9\u099A\u09CD\u099B\u09C7...','');
+    try{
+      const q = await db.collection('dailyReports')
+        .where('date','>=',range.from)
+        .where('date','<=',range.to)
+        .orderBy('date','asc')
+        .get();
+
+      document.getElementById('analyticsEmpty').style.display = 'none';
+      document.getElementById('analyticsResult').style.display = 'none';
+
+      if(q.empty){
+        document.getElementById('analyticsEmpty').style.display = 'block';
+        showToast('\u26A0\uFE0F \u098F\u0987 \u09B8\u09AE\u09AF\u09BC\u09C7 \u0995\u09CB\u09A8\u09CB \u09A1\u09C7\u099F\u09BE \u09A8\u09C7\u0987\u0964','error');
+        return;
+      }
+
+      analyticsData = q.docs.map(d=>d.data());
+      renderAnalytics(analyticsData, range);
+      showToast('\u2705 Report \u09B2\u09CB\u09A1 \u09B9\u09AF\u09BC\u09C7\u099B\u09C7\u0964','success');
+    }catch(err){showToast('\u274C Error: '+err.message,'error');}
+  }
+
+  function renderAnalytics(data, range){
+    // Aggregate
+    let totalSalesQty=0, totalSalesAmt=0, totalFund=0, totalExpense=0, totalReturns=0;
+    const expByCategory = {};
+    const dayRows = [];
+
+    data.forEach(d=>{
+      totalSalesQty += d.salesQty||0;
+      totalSalesAmt += d.salesAmount||0;
+      totalFund     += d.fundReceived||0;
+      totalExpense  += d.totalExpense||0;
+      totalReturns  += d.returnQty||0;
+      // expense breakdown
+      (d.expenses||[]).forEach(e=>{
+        if(e.category){
+          expByCategory[e.category] = (expByCategory[e.category]||0) + (e.amount||0);
+        }
+      });
+      dayRows.push(d);
+    });
+
+    const netCash = totalFund - totalExpense;
+    const periodLabel = range.from===range.to ? formatDateBD(range.from)
+      : formatDateBD(range.from)+' → '+formatDateBD(range.to);
+
+    // KPI
+    document.getElementById('a_sales_qty').textContent = totalSalesQty+' pcs';
+    document.getElementById('a_sales_amt').textContent = taka(totalSalesAmt);
+    document.getElementById('a_expense').textContent   = taka(totalExpense);
+    document.getElementById('a_cash').textContent      = taka(netCash);
+    document.getElementById('a_returns').textContent   = totalReturns+' pcs';
+    document.getElementById('a_days').textContent      = data.length;
+    document.getElementById('a_period_label').textContent = periodLabel;
+
+    // Expense breakdown
+    const expEl = document.getElementById('a_exp_breakdown');
+    const expEntries = Object.entries(expByCategory).sort((a,b)=>b[1]-a[1]);
+    if(expEntries.length===0){expEl.innerHTML='<p style="color:var(--text-muted);padding:10px 0;font-size:13px;">No expense data.</p>';}
+    else{
+      expEl.innerHTML='<div style="padding:8px 0;">'+expEntries.map(([cat,amt])=>{
+        const pct = totalExpense>0 ? Math.round(amt/totalExpense*100) : 0;
+        return '<div class="exp-cat-row">'
+          +'<span>'+cat+'</span>'
+          +'<span style="display:flex;align-items:center;gap:8px;">'
+          +'<span style="font-size:11px;color:var(--text-muted);">'+pct+'%</span>'
+          +'<span style="font-family:IBM Plex Mono,monospace;font-weight:600;color:var(--red);">'+taka(amt)+'</span>'
+          +'</span></div>';
+      }).join('')+'</div>';
+    }
+
+    // Day-by-day
+    const dl = document.getElementById('a_daylist');
+    dl.innerHTML = dayRows.map(d=>{
+      const expAmt = d.totalExpense||0;
+      const cash = d.closingCash||0;
+      return '<div class="day-row" onclick="document.getElementById(\'load_date\').value=\''+d.date+'\';switchTab(\'report\');loadReport();">'
+        +'<div>'
+        +'<div class="dr-date">'+formatDateBD(d.date)+'</div>'
+        +'<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">'
+        +'Sales: '+d.salesQty+'pcs &middot; Cash: '+taka(cash)+'</div>'
+        +'</div>'
+        +'<div style="text-align:right;">'
+        +'<div class="dr-sales">+'+taka(d.salesAmount||0)+'</div>'
+        +'<div class="dr-exp">-'+taka(expAmt)+'</div>'
+        +'</div>'
+        +'</div>';
+    }).join('');
+
+    document.getElementById('analyticsResult').style.display = 'block';
+    window._analyticsState = {data, range, totals:{totalSalesQty,totalSalesAmt,totalFund,totalExpense,totalReturns,netCash,expByCategory,days:data.length,periodLabel}};
+  }
+
+  function copyAnalyticsWhatsApp(){
+    if(!window._analyticsState){showToast('\u274C \u0986\u0997\u09C7 Report Load \u0995\u09B0\u09C1\u09A8\u0964','error');return;}
+    const {totals,data} = window._analyticsState;
+    const L = '\u2501'.repeat(20);
+    const expLines = Object.entries(totals.expByCategory).sort((a,b)=>b[1]-a[1])
+      .map(([cat,amt])=>'   \u25AA\uFE0F '+cat+': *'+taka(amt)+'*').join('\n');
+    const dayLines = data.map(d=>'   \uD83D\uDCC5 '+formatDateBD(d.date)+'\n'
+      +'   Sales: '+d.salesQty+' pcs \u00B7 '+taka(d.salesAmount||0)+'  |  Exp: '+taka(d.totalExpense||0)+'  |  Cash: '+taka(d.closingCash||0)).join('\n\n');
+    const text = L+'\n'
+      +'\uD83D\uDCCA *CTG PERIOD REPORT*\n'+L+'\n'
+      +'\uD83D\uDCC5 *Period:* '+totals.periodLabel+'\n'
+      +'\uD83D\uDDD3\uFE0F *Days:* '+totals.days+'\n'
+      +'\n'+L+'\n\uD83D\uDCE6 *STOCK & SALES*\n'+L+'\n'
+      +'\uD83D\uDCCA Total Sales Qty: *'+totals.totalSalesQty+' pcs*\n'
+      +'\uD83D\uDCB5 Total Sales Amount: *'+taka(totals.totalSalesAmt)+'*\n'
+      +'\u21A9\uFE0F Total Returns: *'+totals.totalReturns+' pcs*\n'
+      +'\n'+L+'\n\uD83D\uDCB0 *CASH SUMMARY*\n'+L+'\n'
+      +'\uD83D\uDFE2 Total Fund Received: *'+taka(totals.totalFund)+'*\n'
+      +'\uD83D\uDD34 Total Expense: *'+taka(totals.totalExpense)+'*\n'
+      +'\u2B50 *Net Cash: '+taka(totals.netCash)+'*\n'
+      +'\n'+L+'\n\uD83E\uDDFE *EXPENSE BREAKDOWN*\n'+L+'\n'
+      +(expLines||'   No expense data.')+' \n'
+      +'\n'+L+'\n\uD83D\uDDD3\uFE0F *DAY-BY-DAY*\n'+L+'\n'
+      +dayLines+'\n'
+      +'\n'+L+'\n_Prepared by CTG Office_\n'+L;
+    const ta=document.getElementById('copyTarget');ta.value=text;ta.select();document.execCommand('copy');
+    if(navigator.clipboard)navigator.clipboard.writeText(text).catch(()=>{});
+    showToast('\u2705 Analytics Report Copied!','success');
+  }
+
+  let toastTimer;
+  function showToast(msg,type){
+    const t=document.getElementById('toast');
+    t.textContent=msg; t.className='toast show '+type;
+    clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),3000);
+  }
+</script>
+</body>
+</html>
